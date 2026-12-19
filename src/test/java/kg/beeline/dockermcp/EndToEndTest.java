@@ -223,6 +223,21 @@ class EndToEndTest {
         assertThat(Files.readString(dataDir.resolve("history.jsonl"))).contains("container_logs")
                 .doesNotContain(TestProps.TOKEN);
 
+        var ids = Pattern.compile("/admin/history/([0-9a-f]{32})").matcher(
+                get("/admin/history?tool=container_logs").body()).results().map(m -> m.group(1)).toList();
+        assertThat(ids).as("details links").hasSize(2);
+        var details = new java.util.ArrayList<String>();
+        for (String id : ids) {
+            details.add(get("/admin/history/" + id).body());
+        }
+        assertThat(details).anySatisfy(d -> assertThat(d).contains("Request",
+                "&quot;tool&quot; : &quot;container_logs&quot;", "&quot;grep&quot; : &quot;error&quot;",
+                "Response", "ERROR db timeout"));
+        assertThat(details).anySatisfy(d -> assertThat(d).contains("&quot;container&quot; : &quot;x;id&quot;",
+                "Error", "Invalid container reference").doesNotContain("<h2>Response</h2>"));
+        assertThat(get("/admin/history/" + "0".repeat(32)).body()).contains("no longer in the history");
+        assertThat(get("/admin/history/..%2F..%2Fservers").statusCode()).isNotEqualTo(500);
+
         var errorsOnly = get("/admin/history?errors=true").body();
         assertThat(errorsOnly).contains("No such container: nope").doesNotContain("grep=error");
     }

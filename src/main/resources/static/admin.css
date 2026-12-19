@@ -60,3 +60,8 @@ select { font: inherit; color: var(--ink); background: var(--bg); padding: 6px 8
 pre.snippet { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 10px 12px; border-radius: 6px;
               margin: 0 16px 16px; overflow-x: auto; }
 td.nowrap, th.nowrap { white-space: nowrap; }
+pre.raw { font-family: var(--mono); font-size: 12px; line-height: 1.45; margin: 0; padding: 12px 16px;
+          max-height: 70vh; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 14px 16px; }
+dl.meta dt { color: var(--muted); font-size: 12px; }
+dl.meta dd { margin: 0; }

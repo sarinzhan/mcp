@@ -38,8 +38,8 @@ public class AccessController {
     public record TokenRow(String id, String name, String hint, String created, String lastUsed, boolean revocable) {
     }
 
-    public record CallRow(String when, String token, String tool, String server, String container, String args,
-                          boolean ok, String error, long ms) {
+    public record CallRow(String id, String when, String token, String tool, String server, String container,
+                          String args, boolean ok, String error, long ms, boolean hasDetail) {
     }
 
     @GetMapping("/admin/tokens")
@@ -92,8 +92,7 @@ public class AccessController {
                 .filter(c -> !errors || !c.ok())
                 .toList();
         model.addAttribute("calls", filtered.stream().limit(PAGE)
-                .map(c -> new CallRow(fmt(c.time()), c.token(), c.tool(), c.server(), c.container(), c.args(),
-                        c.ok(), c.error(), c.ms()))
+                .map(this::row)
                 .toList());
         model.addAttribute("matched", filtered.size());
         model.addAttribute("total", all.size());
@@ -108,6 +107,20 @@ public class AccessController {
         model.addAttribute("fErrors", errors);
         model.addAttribute("user", user.getName());
         return "history";
+    }
+
+    @GetMapping("/admin/history/{id}")
+    String call(@PathVariable String id, Model model, Principal user) {
+        model.addAttribute("call", history.find(id).map(this::row).orElse(null));
+        model.addAttribute("detail", history.detail(id).orElse(null));
+        model.addAttribute("keptDetails", CallHistory.KEEP_DETAILS);
+        model.addAttribute("user", user.getName());
+        return "history-call";
+    }
+
+    private CallRow row(CallHistory.Call c) {
+        return new CallRow(c.id(), fmt(c.time()), c.token(), c.tool(), c.server(), c.container(), c.args(), c.ok(),
+                c.error(), c.ms(), history.hasDetail(c.id()));
     }
 
     private static List<String> values(List<String> xs) {

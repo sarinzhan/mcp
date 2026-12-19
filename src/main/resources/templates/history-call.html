@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Call details')}"></head>
+<body>
+<header th:replace="~{fragments :: header('history')}"></header>
+<main>
+    <p class="note"><a th:href="@{/admin/history}">&larr; History</a></p>
+
+    <div class="flash bad" th:if="${call == null}">
+        This call is no longer in the history (only the newest calls are kept).
+    </div>
+
+    <section th:if="${call}">
+        <h2 th:text="|${call.tool} · ${call.when}|">list_containers</h2>
+        <dl class="meta">
+            <dt>Token</dt><dd th:text="${call.token}">laptop</dd>
+            <dt>Server</dt><dd class="mono" th:text="${call.server} ?: '—'">prod-1</dd>
+            <dt>Container</dt><dd class="mono" th:text="${call.container} ?: '—'">billing</dd>
+            <dt>Result</dt>
+            <dd>
+                <span class="badge ok" th:if="${call.ok}">ok</span>
+                <span class="badge bad" th:unless="${call.ok}">error</span>
+                <span class="hint" th:text="|${call.ms} ms|">12 ms</span>
+            </dd>
+        </dl>
+    </section>
+
+    <div class="flash bad" th:if="${call != null and detail == null}"
+         th:text="|The request and response of this call are no longer kept (only the newest ${keptDetails} are).|">
+    </div>
+
+    <th:block th:if="${detail}">
+        <section>
+            <h2>Request</h2>
+            <pre class="raw" th:text="${detail.request}">{}</pre>
+        </section>
+        <section th:if="${detail.error}">
+            <h2>Error</h2>
+            <pre class="raw err" th:text="${detail.error}"></pre>
+        </section>
+        <section th:if="${detail.response != null}">
+            <h2>Response</h2>
+            <pre class="raw" th:text="${detail.response}">[]</pre>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

@@ -6,7 +6,8 @@
 <main>
     <p class="note">
         Every MCP tool call, newest first: which token made it, what it read, and whether it worked.
-        The last <span th:text="${kept}">2000</span> calls are kept.
+        The last <span th:text="${kept}">2000</span> calls are kept; <b>Details</b> shows the full request and
+        response of the newest ones.
     </p>
 
     <section>
@@ -47,7 +48,7 @@
         <table th:unless="${#lists.isEmpty(calls)}">
             <thead>
             <tr><th class="nowrap">When</th><th>Token</th><th>Tool</th><th>Server</th><th>Container</th>
-                <th>Arguments</th><th>Result</th></tr>
+                <th>Arguments</th><th>Result</th><th></th></tr>
             </thead>
             <tbody>
             <tr th:each="c : ${calls}">
@@ -63,6 +64,7 @@
                     <span class="hint" th:text="|${c.ms} ms|">12 ms</span>
                     <div class="err" th:unless="${c.ok}" th:text="${c.error}"></div>
                 </td>
+                <td><a class="btn" th:if="${c.hasDetail}" th:href="@{/admin/history/{id}(id=${c.id})}">Details</a></td>
             </tr>
             </tbody>
         </table>

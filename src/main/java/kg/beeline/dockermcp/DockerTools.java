@@ -62,7 +62,7 @@ public class DockerTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     public List<ServerInfo> listServers() {
-        return history.record("list_servers", null, null, Map.of(), () -> servers.list().stream()
+        return history.record("list_servers", args(), () -> servers.list().stream()
                 .map(s -> new ServerInfo(s.name(), s.host(), s.verified())).toList());
     }
 
@@ -75,7 +75,7 @@ public class DockerTools {
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(required = false, description = "Also include stopped containers. Default false.")
             Boolean all) {
-        return history.record("list_containers", server, null, args("all", all), () -> docker
+        return history.record("list_containers", args("server", server, "all", all), () -> docker
                 .listContainers(server(server), Boolean.TRUE.equals(all)).stream()
                 .map(c -> {
                     List<String> names = Arrays.stream(String.valueOf(c.get("Names")).split(","))
@@ -96,7 +96,7 @@ public class DockerTools {
     public ContainerStatus containerStatus(
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(description = CONTAINER_PARAM) String container) {
-        return history.record("container_status", server, container, Map.of(),
+        return history.record("container_status", args("server", server, "container", container),
                 () -> statusOf(resolve(server(server), container)));
     }
 
@@ -125,7 +125,7 @@ public class DockerTools {
     public Map<String, Object> inspectContainer(
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(description = CONTAINER_PARAM) String container) {
-        return history.record("inspect_container", server, container, Map.of(),
+        return history.record("inspect_container", args("server", server, "container", container),
                 () -> InspectView.of(resolve(server(server), container)));
     }
 
@@ -145,8 +145,8 @@ public class DockerTools {
             String grep,
             @McpToolParam(required = false, description = "Prefix each line with its Docker timestamp. Default false.")
             Boolean timestamps) {
-        return history.record("container_logs", server, container,
-                args("tail", tail, "sinceMinutes", sinceMinutes, "grep", grep, "timestamps", timestamps),
+        return history.record("container_logs", args("server", server, "container", container, "tail", tail,
+                        "sinceMinutes", sinceMinutes, "grep", grep, "timestamps", timestamps),
                 () -> logs(server(server), container, tail, sinceMinutes, grep, timestamps));
     }
 
@@ -169,7 +169,7 @@ public class DockerTools {
         return keepNewest(text, props.maxLogChars());
     }
 
-    /** Named arguments for the history, in order; nulls are dropped there. */
+    /** The arguments as the client sent them, in order, for the history (nulls = left out). */
     private static Map<String, Object> args(Object... kv) {
         var m = new LinkedHashMap<String, Object>();
         for (int i = 0; i < kv.length; i += 2) {
