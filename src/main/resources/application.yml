@@ -38,6 +38,8 @@ docker-mcp:
   max-log-chars: 200000
   ssh-connect-timeout: 10s
   ssh-command-timeout: 30s
+  # One SSH connection per server is kept open and reused; it is closed after this long without use.
+  ssh-idle-timeout: ${SSH_IDLE_TIMEOUT:3m}
   # Optional SOCKS5 proxy for all SSH connections, e.g. an `ssh -D 1080` tunnel: 127.0.0.1:1080
   ssh-socks-proxy: ${SSH_SOCKS_PROXY:}
 

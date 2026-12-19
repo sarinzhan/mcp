@@ -17,6 +17,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param containerNamePattern Only containers whose name matches this regex are visible, on every server.
  * @param sshSocksProxy        Optional "host:port" of a SOCKS5 proxy all SSH connections go through
  *                             (e.g. an `ssh -D 1080` tunnel). Hostnames are resolved by the proxy.
+ * @param sshIdleTimeout       The one SSH connection kept per server is closed after this long without use.
  */
 @ConfigurationProperties("docker-mcp")
 public record DockerMcpProperties(
@@ -30,7 +31,8 @@ public record DockerMcpProperties(
         @DefaultValue("200000") int maxLogChars,
         @DefaultValue("10s") Duration sshConnectTimeout,
         @DefaultValue("30s") Duration sshCommandTimeout,
-        String sshSocksProxy) {
+        String sshSocksProxy,
+        @DefaultValue("3m") Duration sshIdleTimeout) {
 
     static final int MIN_TOKEN_LENGTH = 32;
     static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
@@ -95,6 +97,9 @@ public record DockerMcpProperties(
         }
         if (defaultTailLines < 1 || maxTailLines < defaultTailLines) {
             throw new IllegalStateException("need 1 <= docker-mcp.default-tail-lines <= docker-mcp.max-tail-lines");
+        }
+        if (sshIdleTimeout == null || sshIdleTimeout.isNegative() || sshIdleTimeout.isZero()) {
+            throw new IllegalStateException("docker-mcp.ssh-idle-timeout must be positive");
         }
         if (sshSocksProxy != null && !sshSocksProxy.isBlank()) {
             HostPort.parse(sshSocksProxy.strip());

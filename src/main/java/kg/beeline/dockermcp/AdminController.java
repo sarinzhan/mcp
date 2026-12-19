@@ -98,6 +98,10 @@ public class AdminController {
         String addedAt = existing != null ? existing.addedAt() : Instant.now().toString();
 
         registry.save(orig, new ServerEntry(name, host, port, username, encrypted, useSudo, fingerprint, addedAt));
+        ssh.closeConnection(name);
+        if (orig != null) {
+            ssh.closeConnection(orig);
+        }
         AUDIT.info("admin={} action={} server={} target={}@{}:{} sudo={} passwordChanged={}", user.getName(),
                 existing == null ? "add" : "update", name, username, host, port, useSudo,
                 password != null && !password.isEmpty());
@@ -145,6 +149,7 @@ public class AdminController {
     String resetHostKey(@PathVariable String name, RedirectAttributes flash, Principal user) {
         registry.find(name).ifPresent(s -> {
             registry.save(name, s.withHostKeyFingerprint(null));
+            ssh.closeConnection(name);
             AUDIT.info("admin={} action=reset-host-key server={} old={}", user.getName(), name, s.hostKeyFingerprint());
         });
         flash.addFlashAttribute("message", "Host key for '" + name + "' cleared. Press Test to pin the new one.");
@@ -154,6 +159,7 @@ public class AdminController {
     @PostMapping("/admin/servers/{name}/delete")
     String delete(@PathVariable String name, RedirectAttributes flash, Principal user) {
         if (registry.delete(name)) {
+            ssh.closeConnection(name);
             AUDIT.info("admin={} action=delete server={}", user.getName(), name);
             flash.addFlashAttribute("message", "Removed '" + name + "'.");
         }
