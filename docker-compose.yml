@@ -1,0 +1,19 @@
+# Run on ONE internal machine that can reach your servers over SSH. See README.md for the .env file.
+#   docker compose up -d --build
+services:
+  docker-mcp:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    # Localhost only: reach it through an SSH tunnel (or put an internal TLS reverse proxy in front).
+    ports:
+      - "127.0.0.1:8085:8080"
+    volumes:
+      - docker-mcp-data:/data
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+
+volumes:
+  docker-mcp-data:

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Docker MCP · Servers</title>
+    <style>
+        :root {
+            --bg: #f6f7f9; --panel: #fff; --ink: #1b1f24; --muted: #5d6673; --line: #e3e6ea;
+            --accent: #1d5fd1; --ok: #1f7a4d; --ok-bg: #e8f5ee; --bad: #b42318; --bad-bg: #fdecea; --warn: #9a6700;
+            --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #111418; --panel: #1a1e24; --ink: #e6e9ed; --muted: #9aa3ad; --line: #2b313a;
+                    --accent: #6ea0ff; --ok: #5cc98f; --ok-bg: #16281f; --bad: #ff8a80; --bad-bg: #2d1715; --warn: #e3b341; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 14px 28px;
+                 border-bottom: 1px solid var(--line); background: var(--panel); }
+        header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+        header .who { color: var(--muted); display: flex; gap: 12px; align-items: center; }
+        main { max-width: 1100px; margin: 0 auto; padding: 24px 28px 60px; }
+        .note { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+        .flash { padding: 10px 14px; border-radius: 6px; margin-bottom: 18px; word-break: break-word; }
+        .flash.ok { background: var(--ok-bg); color: var(--ok); }
+        .flash.bad { background: var(--bad-bg); color: var(--bad); }
+        section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 24px; }
+        section h2 { font-size: 14px; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+        th { font-weight: 500; color: var(--muted); font-size: 12px; }
+        tr:last-child td { border-bottom: 0; }
+        .mono { font-family: var(--mono); font-size: 12.5px; }
+        .fp { font-family: var(--mono); font-size: 11.5px; color: var(--muted); word-break: break-all; max-width: 260px; }
+        .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 500; }
+        .badge.ok { background: var(--ok-bg); color: var(--ok); }
+        .badge.warn { background: var(--bad-bg); color: var(--warn); }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .actions form { margin: 0; }
+        button, .btn { font: inherit; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line);
+                       background: var(--panel); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; }
+        button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        button.danger { color: var(--bad); }
+        button:hover, .btn:hover { filter: brightness(0.96); }
+        .empty { padding: 24px 16px; color: var(--muted); }
+        form.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 16px; padding: 16px; }
+        label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+        input[type=text], input[type=number], input[type=password] { font: inherit; color: var(--ink); background: var(--bg);
+               padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; }
+        input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+        .check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); }
+        .full { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; }
+        .hint { color: var(--muted); font-size: 12px; }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Docker MCP · Servers</h1>
+    <div class="who">
+        <span th:text="${user}">admin</span>
+        <form th:action="@{/logout}" method="post"><button type="submit">Log out</button></form>
+    </div>
+</header>
+<main>
+    <p class="note">
+        Claude can read container lists, status, curated inspect and logs on these servers through the MCP endpoint.
+        It never sees these passwords and cannot open this page. A server becomes usable after you press
+        <b>Test</b>, which also pins its SSH host key.
+    </p>
+
+    <div class="flash ok" th:if="${message}" th:text="${message}"></div>
+    <div class="flash bad" th:if="${error}" th:text="${error}"></div>
+
+    <section>
+        <h2>Servers</h2>
+        <div class="empty" th:if="${#lists.isEmpty(servers)}">No servers yet. Add one below.</div>
+        <table th:unless="${#lists.isEmpty(servers)}">
+            <thead>
+            <tr><th>Name</th><th>SSH target</th><th>Status</th><th>Host key</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${servers}">
+                <td><b th:text="${s.name}">prod-1</b></td>
+                <td class="mono">
+                    <span th:text="|${s.username}@${s.host}:${s.port}|">deploy@10.0.0.5:22</span>
+                    <div class="hint" th:if="${s.useSudo}">docker via sudo -n</div>
+                </td>
+                <td>
+                    <span class="badge ok" th:if="${s.verified}">verified</span>
+                    <span class="badge warn" th:unless="${s.verified}">not tested</span>
+                </td>
+                <td class="fp" th:text="${s.hostKeyFingerprint} ?: '—'">SHA256:…</td>
+                <td>
+                    <div class="actions">
+                        <form th:action="@{/admin/servers/{n}/test(n=${s.name})}" method="post">
+                            <button type="submit" class="primary">Test</button>
+                        </form>
+                        <a class="btn" th:href="@{/admin(edit=${s.name})}">Edit</a>
+                        <form th:if="${s.verified}" th:action="@{/admin/servers/{n}/reset-host-key(n=${s.name})}" method="post">
+                            <button type="submit">Reset key</button>
+                        </form>
+                        <form th:action="@{/admin/servers/{n}/delete(n=${s.name})}" method="post">
+                            <button type="submit" class="danger">Delete</button>
+                        </form>
+                    </div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h2 th:text="${form.originalName} ? |Edit ${form.originalName}| : 'Add server'">Add server</h2>
+        <form class="grid" th:action="@{/admin/servers}" method="post" autocomplete="off">
+            <input type="hidden" name="originalName" th:value="${form.originalName}">
+            <label>Name (what Claude uses)
+                <input type="text" name="name" th:value="${form.name}" placeholder="billing-prod-1" required
+                       pattern="[a-z0-9][a-z0-9_.\-]{0,62}">
+            </label>
+            <label>Host or IP
+                <input type="text" name="host" th:value="${form.host}" placeholder="10.10.1.15" required>
+            </label>
+            <label>SSH port
+                <input type="number" name="port" th:value="${form.port}" min="1" max="65535" required>
+            </label>
+            <label>Username
+                <input type="text" name="username" th:value="${form.username}" placeholder="deploy" required>
+            </label>
+            <label>Password
+                <input type="password" name="password" autocomplete="new-password"
+                       th:placeholder="${form.originalName} ? 'leave empty to keep current' : ''"
+                       th:required="${form.originalName == null}">
+            </label>
+            <label class="check" style="align-self:end">
+                <input type="checkbox" name="useSudo" value="true" th:checked="${form.useSudo}">
+                Run docker with <span class="mono">sudo -n</span>
+            </label>
+            <div class="full">
+                <button type="submit" class="primary" th:text="${form.originalName} ? 'Save changes' : 'Add server'">Add server</button>
+                <a class="btn" th:if="${form.originalName}" th:href="@{/admin}">Cancel</a>
+                <span class="hint">Changing host, port or username clears the pinned host key.</span>
+            </div>
+        </form>
+    </section>
+</main>
+</body>
+</html>
