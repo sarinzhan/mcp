@@ -17,6 +17,7 @@ import com.jcraft.jsch.HostKey;
 import com.jcraft.jsch.HostKeyRepository;
 import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.JSchException;
+import com.jcraft.jsch.ProxySOCKS5;
 import com.jcraft.jsch.Session;
 import com.jcraft.jsch.UIKeyboardInteractive;
 import com.jcraft.jsch.UserInfo;
@@ -33,11 +34,18 @@ public class SshRunner {
     private final SecretCipher cipher;
     private final Duration connectTimeout;
     private final Duration commandTimeout;
+    private final DockerMcpProperties.HostPort socksProxy;
 
     public SshRunner(SecretCipher cipher, DockerMcpProperties props) {
         this.cipher = cipher;
         this.connectTimeout = props.sshConnectTimeout();
         this.commandTimeout = props.sshCommandTimeout();
+        this.socksProxy = props.socksProxy();
+    }
+
+    /** "host:port" of the SOCKS proxy in use, or null when connecting directly. */
+    public String socksProxy() {
+        return socksProxy == null ? null : socksProxy.toString();
     }
 
     /**
@@ -56,6 +64,9 @@ public class SshRunner {
             var jsch = new JSch();
             jsch.setHostKeyRepository(hostKeys);
             session = jsch.getSession(server.username(), server.host(), server.port());
+            if (socksProxy != null) {
+                session.setProxy(new ProxySOCKS5(socksProxy.host(), socksProxy.port()));
+            }
             String password = cipher.decrypt(server.encryptedPassword());
             session.setPassword(password);
             session.setUserInfo(new PasswordUserInfo(password));
@@ -135,6 +146,10 @@ public class SshRunner {
             return "HOST KEY CHANGED for " + where + ": expected " + s.hostKeyFingerprint() + " but the server presented "
                     + keys.seenFingerprint() + ". This can mean a man-in-the-middle attack, or that the server was "
                     + "reinstalled. Verify it, then reset the host key in the admin UI.";
+        }
+        if (keys.seenFingerprint() == null && msg.toLowerCase().contains("proxy")) {
+            return "cannot reach " + where + " through the SOCKS proxy: " + msg
+                    + " (is the tunnel up, and can it reach that host?)";
         }
         return "SSH error for " + where + ": " + msg;
     }

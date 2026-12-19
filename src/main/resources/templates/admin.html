@@ -67,6 +67,9 @@
         Claude can read container lists, status, curated inspect and logs on these servers through the MCP endpoint.
         It never sees these passwords and cannot open this page. A server becomes usable after you press
         <b>Test</b>, which also pins its SSH host key.
+        <br>
+        <span th:if="${socksProxy}">SSH connections go through the SOCKS proxy <span class="mono" th:text="${socksProxy}">127.0.0.1:1080</span>.</span>
+        <span th:unless="${socksProxy}">SSH connections go directly from this machine (no SOCKS proxy configured).</span>
     </p>
 
     <div class="flash ok" th:if="${message}" th:text="${message}"></div>

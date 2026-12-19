@@ -15,7 +15,11 @@ final class TestProps {
     }
 
     static DockerMcpProperties props(Path dataDir, String pattern) {
+        return props(dataDir, pattern, null);
+    }
+
+    static DockerMcpProperties props(Path dataDir, String pattern, String socksProxy) {
         return new DockerMcpProperties(TOKEN, KEY, dataDir, new DockerMcpProperties.Admin(ADMIN_USER, ADMIN_PASSWORD),
-                pattern, 200, 2000, 200_000, Duration.ofSeconds(5), Duration.ofSeconds(10));
+                pattern, 200, 2000, 200_000, Duration.ofSeconds(5), Duration.ofSeconds(10), socksProxy);
     }
 }

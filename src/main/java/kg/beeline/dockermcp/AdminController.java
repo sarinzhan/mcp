@@ -23,11 +23,13 @@ public class AdminController {
     private final ServerRegistry registry;
     private final SecretCipher cipher;
     private final SshDockerGateway gateway;
+    private final SshRunner ssh;
 
-    public AdminController(ServerRegistry registry, SecretCipher cipher, SshDockerGateway gateway) {
+    public AdminController(ServerRegistry registry, SecretCipher cipher, SshDockerGateway gateway, SshRunner ssh) {
         this.registry = registry;
         this.cipher = cipher;
         this.gateway = gateway;
+        this.ssh = ssh;
     }
 
     /** What the page may show about a server: everything except the password. */
@@ -56,6 +58,7 @@ public class AdminController {
         List<ServerRow> rows = registry.list().stream().map(ServerRow::of).toList();
         model.addAttribute("servers", rows);
         model.addAttribute("user", user.getName());
+        model.addAttribute("socksProxy", ssh.socksProxy());
         if (!model.containsAttribute("form")) {
             model.addAttribute("form", registry.find(edit)
                     .map(s -> new ServerForm(s.name(), s.name(), s.host(), s.port(), s.username(), s.useSudo()))

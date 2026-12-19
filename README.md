@@ -54,6 +54,8 @@ MCP_ENCRYPTION_KEY=$(openssl rand -base64 32)
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=<at least 12 characters>
 # optional: CONTAINER_NAME_PATTERN=(billing|configurator)-.*
+# optional: route all SSH through a SOCKS5 proxy (e.g. `ssh -D 1080 bastion`); the proxy resolves hostnames
+# SSH_SOCKS_PROXY=127.0.0.1:1080
 EOF
 chmod 600 .env
 docker compose up -d --build
