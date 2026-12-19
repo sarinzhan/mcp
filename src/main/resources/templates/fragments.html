@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="|Docker MCP · ${title}|">Docker MCP</title>
+    <link rel="stylesheet" th:href="@{/admin.css}">
+</head>
+<body>
+<header th:fragment="header(active)">
+    <div class="left">
+        <h1>Docker MCP</h1>
+        <nav>
+            <a th:href="@{/admin}" th:classappend="${active == 'servers'} ? 'on'">Servers</a>
+            <a th:href="@{/admin/tokens}" th:classappend="${active == 'tokens'} ? 'on'">Tokens</a>
+            <a th:href="@{/admin/history}" th:classappend="${active == 'history'} ? 'on'">History</a>
+        </nav>
+    </div>
+    <div class="who">
+        <span th:text="${user}">admin</span>
+        <form th:action="@{/logout}" method="post"><button type="submit">Log out</button></form>
+    </div>
+</header>
+</body>
+</html>

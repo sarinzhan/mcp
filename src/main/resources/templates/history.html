@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('History')}"></head>
+<body>
+<header th:replace="~{fragments :: header('history')}"></header>
+<main>
+    <p class="note">
+        Every MCP tool call, newest first: which token made it, what it read, and whether it worked.
+        The last <span th:text="${kept}">2000</span> calls are kept.
+    </p>
+
+    <section>
+        <form class="inline" th:action="@{/admin/history}" method="get">
+            <label>Token
+                <select name="token">
+                    <option value="">all</option>
+                    <option th:each="n : ${tokenNames}" th:value="${n}" th:text="${n}" th:selected="${n == fToken}"></option>
+                </select>
+            </label>
+            <label>Tool
+                <select name="tool">
+                    <option value="">all</option>
+                    <option th:each="n : ${toolNames}" th:value="${n}" th:text="${n}" th:selected="${n == fTool}"></option>
+                </select>
+            </label>
+            <label>Server
+                <select name="server">
+                    <option value="">all</option>
+                    <option th:each="n : ${serverNames}" th:value="${n}" th:text="${n}" th:selected="${n == fServer}"></option>
+                </select>
+            </label>
+            <label class="check">
+                <input type="checkbox" name="errors" value="true" th:checked="${fErrors}"> errors only
+            </label>
+            <button type="submit">Filter</button>
+            <a class="btn" th:href="@{/admin/history}">Reset</a>
+            <span class="hint">
+                <span th:text="${matched}">0</span> of <span th:text="${total}">0</span> calls
+                <span th:if="${matched > page}" th:text="|(showing newest ${page})|"></span>
+            </span>
+        </form>
+    </section>
+
+    <section>
+        <h2>Calls</h2>
+        <div class="empty" th:if="${#lists.isEmpty(calls)}">No calls yet.</div>
+        <table th:unless="${#lists.isEmpty(calls)}">
+            <thead>
+            <tr><th class="nowrap">When</th><th>Token</th><th>Tool</th><th>Server</th><th>Container</th>
+                <th>Arguments</th><th>Result</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${calls}">
+                <td class="nowrap mono" th:text="${c.when}">2026-12-20 02:05:11</td>
+                <td th:text="${c.token}">laptop</td>
+                <td class="mono" th:text="${c.tool}">list_containers</td>
+                <td class="mono" th:text="${c.server} ?: '—'">prod-1</td>
+                <td class="mono" th:text="${c.container} ?: '—'">billing</td>
+                <td class="mono" th:text="${c.args}"></td>
+                <td>
+                    <span class="badge ok" th:if="${c.ok}">ok</span>
+                    <span class="badge bad" th:unless="${c.ok}">error</span>
+                    <span class="hint" th:text="|${c.ms} ms|">12 ms</span>
+                    <div class="err" th:unless="${c.ok}" th:text="${c.error}"></div>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

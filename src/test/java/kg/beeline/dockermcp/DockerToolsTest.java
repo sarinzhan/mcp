@@ -63,7 +63,7 @@ class DockerToolsTest {
         var props = TestProps.props(dir, pattern);
         var reg = new ServerRegistry(props);
         reg.save(null, new ServerEntry("prod-1", "10.0.0.5", 22, "deploy", "v1:x", false, "SHA256:k", "t"));
-        return new DockerTools(reg, docker, props);
+        return new DockerTools(reg, docker, props, new CallHistory(props));
     }
 
     @Test

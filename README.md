@@ -75,6 +75,12 @@ Without Docker: `mvn package && MCP_AUTH_TOKEN=... MCP_ENCRYPTION_KEY=... ADMIN_
    claude mcp add --transport http docker-mcp http://localhost:8085/mcp \
      --header "Authorization: Bearer <MCP_AUTH_TOKEN>"
    ```
+4. Optional: on the **Tokens** page, create one token per person or client (shown once, stored only as a
+   SHA-256 hash in `data/tokens.json`) and revoke it there when it is no longer needed. The `.env` token
+   always works and is changed only in `.env`.
+5. The **History** page lists every tool call with its token, server, container, arguments, result and
+   duration, filterable by token, tool, server and errors. The newest 2000 calls are kept in
+   `data/history.jsonl`; each call is also in the `audit` log.
 
 ## Develop
 

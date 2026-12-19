@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Tokens')}"></head>
+<body>
+<header th:replace="~{fragments :: header('tokens')}"></header>
+<main>
+    <p class="note">
+        Each MCP client sends one of these as <span class="mono">Authorization: Bearer &lt;token&gt;</span>.
+        Give each person or client its own token, so the History page shows who made each call and you can
+        revoke one without touching the others. A new token is shown once; only its hash is stored.
+    </p>
+
+    <div class="flash ok" th:if="${message}" th:text="${message}"></div>
+    <div class="flash bad" th:if="${error}" th:text="${error}"></div>
+
+    <section th:if="${newToken}">
+        <div class="reveal">
+            <p>Token <b th:text="${newTokenName}">name</b> created. Copy it now: it will not be shown again.</p>
+            <input class="secret" type="text" readonly th:value="${newToken}">
+        </div>
+        <pre class="snippet">In claude_desktop_config.json, put it in the env of the docker-mcp entry:
+"env": { "AUTH_HEADER": "Bearer &lt;this token&gt;" }</pre>
+    </section>
+
+    <section>
+        <h2>Tokens</h2>
+        <table>
+            <thead>
+            <tr><th>Name</th><th>Token</th><th>Created</th><th>Last used</th><th></th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="t : ${tokens}">
+                <td>
+                    <b th:text="${t.name}">laptop</b>
+                    <div class="hint"><a th:href="@{/admin/history(token=${t.name})}">calls</a></div>
+                </td>
+                <td class="mono" th:text="${t.hint}">dmcp_abcd…</td>
+                <td class="nowrap" th:text="${t.created}">2026-12-20</td>
+                <td class="nowrap" th:text="${t.lastUsed}">never</td>
+                <td>
+                    <form th:if="${t.revocable}" th:action="@{/admin/tokens/{id}/revoke(id=${t.id})}" method="post">
+                        <button type="submit" class="danger">Revoke</button>
+                    </form>
+                    <span class="hint" th:unless="${t.revocable}">change it in .env and restart</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h2>New token</h2>
+        <form class="inline" th:action="@{/admin/tokens}" method="post" autocomplete="off">
+            <label>Name (who or what uses it)
+                <input type="text" name="name" th:value="${draftName}" placeholder="claude-desktop-sarin" required
+                       maxlength="40">
+            </label>
+            <button type="submit" class="primary">Create token</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

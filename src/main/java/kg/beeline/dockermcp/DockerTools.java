@@ -7,14 +7,13 @@ import static kg.beeline.dockermcp.Json.str;
 import static kg.beeline.dockermcp.Json.stripSlash;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -23,8 +22,6 @@ import org.springframework.stereotype.Component;
 /** The MCP tools. All are read-only; servers are managed only in the admin UI. */
 @Component
 public class DockerTools {
-
-    private static final Logger AUDIT = LoggerFactory.getLogger("audit");
 
     /** Container names and (prefixes of) IDs. */
     private static final Pattern REF = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$");
@@ -36,8 +33,10 @@ public class DockerTools {
     private final DockerGateway docker;
     private final DockerMcpProperties props;
     private final Pattern visible;
+    private final CallHistory history;
 
-    public DockerTools(ServerRegistry servers, DockerGateway docker, DockerMcpProperties props) {
+    public DockerTools(ServerRegistry servers, DockerGateway docker, DockerMcpProperties props, CallHistory history) {
+        this.history = history;
         this.servers = servers;
         this.docker = docker;
         this.props = props;
@@ -63,8 +62,8 @@ public class DockerTools {
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     public List<ServerInfo> listServers() {
-        AUDIT.info("tool=list_servers");
-        return servers.list().stream().map(s -> new ServerInfo(s.name(), s.host(), s.verified())).toList();
+        return history.record("list_servers", null, null, Map.of(), () -> servers.list().stream()
+                .map(s -> new ServerInfo(s.name(), s.host(), s.verified())).toList());
     }
 
     @McpTool(name = "list_containers",
@@ -76,9 +75,8 @@ public class DockerTools {
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(required = false, description = "Also include stopped containers. Default false.")
             Boolean all) {
-        AUDIT.info("tool=list_containers server={} all={}", server, all);
-        var s = server(server);
-        return docker.listContainers(s, Boolean.TRUE.equals(all)).stream()
+        return history.record("list_containers", server, null, args("all", all), () -> docker
+                .listContainers(server(server), Boolean.TRUE.equals(all)).stream()
                 .map(c -> {
                     List<String> names = Arrays.stream(String.valueOf(c.get("Names")).split(","))
                             .map(String::strip).filter(n -> !n.isEmpty()).toList();
@@ -87,7 +85,7 @@ public class DockerTools {
                             splitPorts(str(c, "Ports")));
                 })
                 .filter(c -> isVisible(c.name()))
-                .toList();
+                .toList());
     }
 
     @McpTool(name = "container_status",
@@ -98,8 +96,11 @@ public class DockerTools {
     public ContainerStatus containerStatus(
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(description = CONTAINER_PARAM) String container) {
-        AUDIT.info("tool=container_status server={} container={}", server, container);
-        var raw = resolve(server(server), container);
+        return history.record("container_status", server, container, Map.of(),
+                () -> statusOf(resolve(server(server), container)));
+    }
+
+    private ContainerStatus statusOf(Map<String, Object> raw) {
         var state = map(raw, "State");
         var health = map(state, "Health");
         List<Object> log = list(health, "Log");
@@ -124,8 +125,8 @@ public class DockerTools {
     public Map<String, Object> inspectContainer(
             @McpToolParam(description = SERVER_PARAM) String server,
             @McpToolParam(description = CONTAINER_PARAM) String container) {
-        AUDIT.info("tool=inspect_container server={} container={}", server, container);
-        return InspectView.of(resolve(server(server), container));
+        return history.record("inspect_container", server, container, Map.of(),
+                () -> InspectView.of(resolve(server(server), container)));
     }
 
     @McpTool(name = "container_logs",
@@ -144,9 +145,13 @@ public class DockerTools {
             String grep,
             @McpToolParam(required = false, description = "Prefix each line with its Docker timestamp. Default false.")
             Boolean timestamps) {
-        AUDIT.info("tool=container_logs server={} container={} tail={} sinceMinutes={} grep={}", server, container,
-                tail, sinceMinutes, grep);
-        var s = server(server);
+        return history.record("container_logs", server, container,
+                args("tail", tail, "sinceMinutes", sinceMinutes, "grep", grep, "timestamps", timestamps),
+                () -> logs(server(server), container, tail, sinceMinutes, grep, timestamps));
+    }
+
+    private String logs(ServerEntry s, String container, Integer tail, Integer sinceMinutes, String grep,
+                        Boolean timestamps) {
         var raw = resolve(s, container);
         int lines = Math.clamp(tail == null ? props.defaultTailLines() : tail, 1, props.maxTailLines());
         Integer since = sinceMinutes == null || sinceMinutes <= 0 ? null : Math.min(sinceMinutes, MAX_SINCE_MINUTES);
@@ -162,6 +167,15 @@ public class DockerTools {
             return "(no log lines)";
         }
         return keepNewest(text, props.maxLogChars());
+    }
+
+    /** Named arguments for the history, in order; nulls are dropped there. */
+    private static Map<String, Object> args(Object... kv) {
+        var m = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < kv.length; i += 2) {
+            m.put((String) kv[i], kv[i + 1]);
+        }
+        return m;
     }
 
     private ServerEntry server(String name) {

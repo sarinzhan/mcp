@@ -214,7 +214,61 @@ class EndToEndTest {
         assertThat(registry.find("fake")).isPresent();
     }
 
+    @Test
+    @Order(10)
+    void historyShowsEachCallWithItsToken() throws Exception {
+        var page = get("/admin/history").body();
+        assertThat(page).contains("list_containers", "billing-service", "default (.env)", "No such container: nope");
+        assertThat(page).doesNotContain(TestProps.TOKEN);
+        assertThat(Files.readString(dataDir.resolve("history.jsonl"))).contains("container_logs")
+                .doesNotContain(TestProps.TOKEN);
+
+        var errorsOnly = get("/admin/history?errors=true").body();
+        assertThat(errorsOnly).contains("No such container: nope").doesNotContain("grep=error");
+    }
+
+    @Test
+    @Order(11)
+    void createdTokenWorksUntilRevoked() throws Exception {
+        var created = form("/admin/tokens", Map.of("name", "ci-bot", "_csrf", csrf(get("/admin/tokens").body())));
+        assertThat(created.statusCode()).isEqualTo(302);
+        var page = get("/admin/tokens").body();
+        var m = Pattern.compile("value=\"(dmcp_[A-Za-z0-9_-]{43})\"").matcher(page);
+        assertThat(m.find()).as("new token shown once").isTrue();
+        String token = m.group(1);
+        assertThat(get("/admin/tokens").body()).doesNotContain(token);
+        assertThat(Files.readString(dataDir.resolve("tokens.json"))).contains("ci-bot").doesNotContain(token);
+
+        var init = mcpHttp.send(HttpRequest.newBuilder(url("/mcp"))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
+                .header("Authorization", "Bearer " + token)
+                .POST(HttpRequest.BodyPublishers.ofString(INIT)).build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(init.statusCode()).isEqualTo(200);
+        String session = init.headers().firstValue("Mcp-Session-Id").orElseThrow();
+        var call = mcpAs(token, session, "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"list_servers\",\"arguments\":{}}}");
+        assertThat(call.statusCode()).isEqualTo(200);
+        assertThat(get("/admin/history?token=ci-bot").body()).contains("ci-bot", "list_servers")
+                .doesNotContain("billing-service");
+
+        var idm = Pattern.compile("/admin/tokens/([0-9a-f-]{36})/revoke").matcher(get("/admin/tokens").body());
+        assertThat(idm.find()).isTrue();
+        form("/admin/tokens/" + idm.group(1) + "/revoke", Map.of("_csrf", csrf(get("/admin/tokens").body())));
+        assertThat(mcpAs(token, session, INIT).statusCode()).isEqualTo(401);
+        assertThat(callTool("list_servers", Map.of())).contains("fake");
+    }
+
     // ---------------------------------------------------------------- helpers
+
+    HttpResponse<String> mcpAs(String token, String session, String body) throws Exception {
+        return mcpHttp.send(HttpRequest.newBuilder(url("/mcp"))
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json, text/event-stream")
+                .header("Authorization", "Bearer " + token)
+                .header("Mcp-Session-Id", session)
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
 
     static final String INIT = """
             {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18",

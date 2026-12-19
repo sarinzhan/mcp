@@ -24,9 +24,9 @@ public class SecurityConfig {
 
     @Bean
     @Order(1)
-    SecurityFilterChain mcpChain(HttpSecurity http, DockerMcpProperties props) throws Exception {
+    SecurityFilterChain mcpChain(HttpSecurity http, TokenStore tokens) throws Exception {
         http.securityMatcher("/mcp", "/mcp/**")
-                .addFilterBefore(new BearerTokenFilter(props), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new BearerTokenFilter(tokens), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(a -> a.anyRequest().permitAll())
                 .csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -38,7 +38,7 @@ public class SecurityConfig {
     @Order(2)
     SecurityFilterChain adminChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(a -> a
-                        .requestMatchers("/login", "/error").permitAll()
+                        .requestMatchers("/login", "/error", "/admin.css").permitAll()
                         .anyRequest().hasRole("ADMIN"))
                 .formLogin(Customizer.withDefaults())
                 .logout(Customizer.withDefaults())
